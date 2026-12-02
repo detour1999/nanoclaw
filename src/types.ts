@@ -42,6 +42,9 @@ export interface ContainerConfig {
   timeout?: number; // Default: 300000 (5 minutes)
   passHostEnv?: string[]; // Host env var names to forward into the container (values never stored)
   hostAccess?: boolean; // Grants ssh_localhost and restart_nanoclaw tools (default: false, always true for isMain)
+  // SSH target for ssh_localhost (user@host or host). Default: localhost.
+  // Lets an agent operate a machine other than the one NanoClaw runs on.
+  sshHost?: string;
   allowedTargetGroups?: string[]; // JIDs of groups this non-main container can schedule tasks for
   // Per-group MCP servers merged into the agent-runner's SDK config.
   // Any string value may embed ${op:Vault/Item/field} — resolved via 1Password

@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'child_process';
-import { shellQuote, formatSshFailure } from './ssh-helper.js';
+import { shellQuote, formatSshFailure, buildSshCommand } from './ssh-helper.js';
 
 // Round-trip through a real shell: whatever we quote must come back verbatim.
 function echoThroughShell(arg: string): string {
@@ -110,5 +110,24 @@ describe('formatSshFailure', () => {
       err('Command failed', { code: 1, stdout: 'x'.repeat(9000) }),
     );
     expect(msg.length).toBeLessThan(2500);
+  });
+});
+
+describe('buildSshCommand', () => {
+  it('targets localhost when no host is configured', () => {
+    expect(buildSshCommand('tmux ls')).toBe(
+      "ssh -o BatchMode=yes -o ConnectTimeout=5 'localhost' 'tmux ls'",
+    );
+  });
+
+  it('targets the configured host, so an agent can operate a machine other than the one NanoClaw runs on', () => {
+    expect(buildSshCommand('herdr agent list', 'dylanr@2389-mini')).toBe(
+      "ssh -o BatchMode=yes -o ConnectTimeout=5 'dylanr@2389-mini' 'herdr agent list'",
+    );
+  });
+
+  it('rejects a host that could smuggle in ssh options or shell syntax', () => {
+    expect(() => buildSshCommand('ls', '-oProxyCommand=sh')).toThrow();
+    expect(() => buildSshCommand('ls', 'host; rm -rf ~')).toThrow();
   });
 });

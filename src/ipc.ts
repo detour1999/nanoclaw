@@ -647,9 +647,12 @@ export async function processTaskIpc(
         try {
           logger.info(
             { command: data.command, requestId: data.requestId, sourceGroup },
-            'Executing SSH command on localhost',
+            'Executing SSH command for host access',
           );
-          const sshResult = await executeSSHLocalhost(data.command);
+          const sshHost = Object.values(registeredGroups).find(
+            (g) => g.folder === sourceGroup,
+          )?.containerConfig?.sshHost;
+          const sshResult = await executeSSHLocalhost(data.command, sshHost);
           fs.writeFileSync(responseFile, JSON.stringify({ output: sshResult }));
         } catch (error: unknown) {
           const errMsg = error instanceof Error ? error.message : String(error);

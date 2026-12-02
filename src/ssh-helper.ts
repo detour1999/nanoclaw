@@ -1,5 +1,5 @@
-// ABOUTME: Executes commands on localhost via SSH for container agents.
-// ABOUTME: Main-group-only capability — provides host access from sandboxed containers.
+// ABOUTME: Executes commands over SSH for container agents with host access.
+// ABOUTME: Targets localhost unless the group's containerConfig.sshHost names another machine.
 
 import { exec } from 'child_process';
 import { promisify } from 'util';
@@ -62,8 +62,23 @@ export function formatSshFailure(
   return `Command failed on host (exit ${err.code ?? 'unknown'}).\n${detail}`;
 }
 
-export async function executeSSHLocalhost(command: string): Promise<string> {
-  const sshCommand = `ssh -o BatchMode=yes -o ConnectTimeout=5 localhost ${shellQuote(command)}`;
+// user@host or host: letters, digits, dot, dash, underscore. Anything else
+// (a leading dash, spaces, shell syntax) could be read as an ssh option or
+// a second command, so it is refused rather than quoted.
+const SSH_HOST_PATTERN = /^([A-Za-z0-9._-]+@)?[A-Za-z0-9][A-Za-z0-9.-]*$/;
+
+export function buildSshCommand(command: string, host = 'localhost'): string {
+  if (!SSH_HOST_PATTERN.test(host)) {
+    throw new Error(`Invalid sshHost: ${JSON.stringify(host)}`);
+  }
+  return `ssh -o BatchMode=yes -o ConnectTimeout=5 ${shellQuote(host)} ${shellQuote(command)}`;
+}
+
+export async function executeSSHLocalhost(
+  command: string,
+  host = 'localhost',
+): Promise<string> {
+  const sshCommand = buildSshCommand(command, host);
 
   try {
     const { stdout, stderr } = await execAsync(sshCommand, {

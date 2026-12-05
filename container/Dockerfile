@@ -33,6 +33,15 @@ ENV PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
 # Install agent-browser and claude-code globally
 RUN npm install -g agent-browser @anthropic-ai/claude-code netlify-cli
 
+# Install artifact-host CLI
+RUN ARCH=$(uname -m) && \
+    if [ "$ARCH" = "x86_64" ]; then AH_ARCH="linux-amd64"; else AH_ARCH="linux-arm64"; fi && \
+    curl -fsSL "https://artifacts.koala-skate.ts.net/download/artifact-host-${AH_ARCH}" -o /usr/local/bin/artifact-host && \
+    chmod +x /usr/local/bin/artifact-host
+
+# artifact-host server URL
+ENV ARTIFACT_HOST_URL=https://artifacts.koala-skate.ts.net
+
 # mise: per-project toolchain manager. Needed by repos that pin tool versions in
 # mise.toml — the blog upgrade script bumps its Hugo pin and must verify the
 # build against that exact version, which a fixed vendored binary cannot do.

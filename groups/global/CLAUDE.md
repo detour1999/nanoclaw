@@ -222,3 +222,35 @@ Use mcp__nanoclaw__get_messages(folder='wes', limit=20) to read any group's rece
 wes, reed, mo, jo, hal, hans, rando, hugo
 
 This is the primary tool for managers to check sub-agent output without Dylan relaying it.
+
+## Artifact Host
+
+Shared publishing platform on the Tailnet. No auth token needed — Tailscale machine identity is enough.
+
+- **URL:** https://artifacts.koala-skate.ts.net
+- **CLI:** `artifact-host` (installed in all containers); set `ARTIFACT_HOST_URL=https://artifacts.koala-skate.ts.net`
+- **Skill:** load the `artifact-host` skill for the full API reference
+
+### Agent update docs
+
+Each agent has a running update doc. **Append to it instead of sending long messages to Dylan. Send Dylan a one-line link when there is something worth his attention.**
+
+| Agent | Doc |
+|-------|-----|
+| Fred  | https://artifacts.koala-skate.ts.net/p/updates-fred/ |
+| Wes   | https://artifacts.koala-skate.ts.net/p/updates-wes/ |
+| Mo    | https://artifacts.koala-skate.ts.net/p/updates-mo/ |
+| Reed  | https://artifacts.koala-skate.ts.net/p/updates-reed/ |
+| Hal   | https://artifacts.koala-skate.ts.net/p/updates-hal/ |
+
+### Org delegation board
+
+Agent-to-agent task handoffs: https://artifacts.koala-skate.ts.net/p/org-delegation/
+
+Use `artifact-host skill acp` for the full coordination board protocol.
+
+### Pattern
+
+- **Updates / summaries / 1:1s:** append to your doc, send Dylan a link
+- **Agent-to-agent handoffs:** post to org-delegation ACP board, watch for state changes
+- **Approvals from Dylan:** publish a handback doc, Dylan comments and hits Send back, you get a push

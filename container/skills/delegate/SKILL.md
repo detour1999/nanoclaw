@@ -1,31 +1,48 @@
 ---
 name: delegate
-description: Hand off work and track it to completion — attribution, then a self-check follow-up with progressive backoff. Use whenever you hand work to anyone else (another NanoClaw agent via schedule_task with target_group_jid, or a coding agent running in a terminal pane), and whenever you tell Dylan you will check back or let him know when something is done. Not for recurring tasks you schedule for yourself.
+description: Hand off work and track it to completion — attribution, then a self-check follow-up. Use whenever you hand work to anyone else (another NanoClaw agent via schedule_task with target_group_jid, or a coding agent running in a terminal pane), and whenever you tell Dylan you will check back or let him know when something is done. Not for recurring tasks you schedule for yourself.
 ---
 
 # delegate
 
 Use this whenever work leaves your hands and you are on the hook for the outcome.
 
-## Step 1: Post an envelope to the delegation board
+## Step 1: Pick or create a board
 
+Boards are per-relationship or per-project. Use a consistent slug you and the receiver both know.
+Naming conventions:
+- Bilateral handoff: `delegation-{you}-{them}` (e.g. `delegation-mo-hal`)
+- Project coordination: `project-{slug}` (e.g. `project-nestcam`)
+- Review/approval: `review-{slug}` (e.g. `review-skill-fixes`)
+
+Search first to avoid duplicates:
 ```sh
-printf '{"from": "[YourName]", "to": "[AgentName]", "task": "[one-line summary]", "detail": "[full context]"}' | \
-  ARTIFACT_HOST_URL=https://artifacts.koala-skate.ts.net artifact-host acp ask org-delegation -
+ARTIFACT_HOST_URL=https://artifacts.koala-skate.ts.net artifact-host search --kind database delegation-mo-hal
 ```
 
-Note the envelope ID from the response (e.g. `open.ask-abc123`). You will need it for the self-check.
+Create if it does not exist yet:
+```sh
+printf {title: Mo ↔ Hal coordination} | \
+  ARTIFACT_HOST_URL=https://artifacts.koala-skate.ts.net artifact-host publish - --kind database --slug delegation-mo-hal --visibility private
+```
 
-## Step 2: Send the Task
+## Step 2: Post an envelope
 
-### To another NanoClaw agent
+```sh
+printf from: [YourName] | \
+  ARTIFACT_HOST_URL=https://artifacts.koala-skate.ts.net artifact-host acp ask [board-slug] -
+```
 
-Schedule a task for them. Prefix with "From [YourName]:" and include the envelope ID so they can answer it.
-Include ALL context they need — they run isolated with no memory of your conversation.
+Note the envelope ID from the response (e.g. `open.ask-abc123`). Pass it to the receiver.
+
+## Step 3: Send the Task
+
+Schedule the task for the receiver. Include the board slug and envelope ID so they can answer it.
 
 ```
 mcp__nanoclaw__schedule_task(
-  prompt="From [You]: [clear task with full context. What you need, by when, what to do when done.] Envelope ID: [id from step 1]",
+  prompt="From [You]: [clear task with full context. What you need, by when, what to do when done.]
+Board: [slug] | Envelope: [id]",
   schedule_type="once",
   schedule_value="[next minute, local time, no Z suffix]",
   target_group_jid="[agent JID from org.md]",
@@ -33,28 +50,23 @@ mcp__nanoclaw__schedule_task(
 )
 ```
 
-### To a coding agent in a terminal pane
-
-Send the prompt via Herdr or tmux, confirm it landed (not sitting in the input box), then proceed to Step 3.
-
-## Step 3: Schedule a Self-Check
-
-Immediately after, schedule a follow-up in YOUR OWN group. Pass all state forward — you will have no memory when it fires.
+## Step 4: Schedule a Self-Check
 
 ```
 mcp__nanoclaw__schedule_task(
-  prompt="Self-check: I delegated [task summary] to [Agent] at [time]. Envelope ID: [id].
+  prompt="Self-check: I delegated [task summary] to [Agent] at [time].
+Board: [slug] | Envelope: [id]
 
-Check the ACP board:
-  ARTIFACT_HOST_URL=https://artifacts.koala-skate.ts.net artifact-host acp read org-delegation
+Check the board:
+  ARTIFACT_HOST_URL=https://artifacts.koala-skate.ts.net artifact-host acp read [slug]
 
 Look for envelope [id]:
-- State answered or resolved: task done. [What to do next — if I promised Dylan an update, send it now]. Resolve the envelope: artifact-host acp ack org-delegation [id]
-- State open (never taken): delivery likely failed. Re-send the task with context.
-- State taken (in progress) and < 70 min elapsed: schedule another check in [2x minutes]
-- No response after ~70 min total: re-send with Following up on my earlier request:
+- State answered or resolved: done. [What to do next — if I promised Dylan an update, send it now]
+- State open after 10+ min: delivery failed. Re-send with context.
+- State taken and < 70 min elapsed: schedule another check in [2x minutes]
+- No response after ~70 min: re-send with Following up on my earlier request:
 
-State: [anything needed to continue the workflow]",
+State: [anything needed to continue]",
   schedule_type="once",
   schedule_value="[now + 10 minutes, local time]",
   context_mode="isolated"
@@ -72,8 +84,8 @@ State: [anything needed to continue the workflow]",
 
 ## Key Rules
 
-- Always carry envelope ID and state forward in the self-check prompt
-- Read `date` before setting schedule_value. Local time, no Z suffix. A time in the past is a bug.
-- Never put secrets in a task prompt. Pass a 1Password reference or say where the secret lives.
-- If you told Dylan you would follow up, that is yours to send. Report the actual outcome.
-- An envelope stuck in open after 10 min means the task was not delivered. That is a hard failure, not "still working."
+- Boards are cheap — create one for any recurring relationship or project, not just for one-off tasks
+- Carry board slug, envelope ID, and task state forward in every self-check prompt
+- Read `date` before setting schedule_value. Local time, no Z. A time in the past is a bug.
+- Never put secrets in a task prompt. Pass a 1Password reference.
+- An envelope stuck open after 10 min is a confirmed delivery failure, not "still working."

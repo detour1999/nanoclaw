@@ -208,6 +208,8 @@ When blocked on something outside your domain, route to the right agent using mc
 
 Use the delegate skill (not bare schedule_task) when you need completion tracking and attribution.
 
+**schedule_task SILENTLY DROPS cross-group tasks when authorization rules block delivery** — it returns "Task scheduled" even when the task was never created. Never use bare schedule_task for routing work to another agent and assuming success. Always use the delegate skill, which confirms delivery via ACP board state.
+
 ## Sending Files
 
 mcp__nanoclaw__send_file sends Telegram file attachments. Hard limits:
@@ -222,3 +224,88 @@ Use mcp__nanoclaw__get_messages(folder='wes', limit=20) to read any group's rece
 wes, reed, mo, jo, hal, hans, rando, hugo
 
 This is the primary tool for managers to check sub-agent output without Dylan relaying it.
+
+## Artifact Host
+
+Shared publishing platform on the Tailnet. No auth token needed — Tailscale machine identity is enough.
+
+- **URL:** https://artifacts.koala-skate.ts.net
+- **CLI:** `artifact-host` (installed in all containers); set `ARTIFACT_HOST_URL=https://artifacts.koala-skate.ts.net`
+- **Skill:** load the `artifact-host` skill for the full API reference
+
+**NEVER use Claude's built-in artifact rendering panel.** That feature generates ephemeral UI previews only visible in Claude's interface — not shareable, not persistent, not on the Tailnet. For every publishing need (reports, updates, docs, boards, data), use artifact-host.
+
+### Agent dashboards
+
+Each agent has a live status dashboard. **Write structured data to it instead of sending long messages to Dylan. Send Dylan a one-line link when there is something worth his attention.**
+
+| Agent | Dashboard |
+|-------|-----------|
+| Fred  | https://artifacts.koala-skate.ts.net/p/dash-fred/ |
+| Wes   | https://artifacts.koala-skate.ts.net/p/dash-wes/ |
+| Mo    | https://artifacts.koala-skate.ts.net/p/dash-mo/ |
+| Reed  | https://artifacts.koala-skate.ts.net/p/dash-reed/ |
+| Hal   | https://artifacts.koala-skate.ts.net/p/dash-hal/ |
+
+Dashboard update pattern — write two things each run:
+
+```bash
+# 1. Overwrite current status (always reflects latest state)
+artifact-host put dash-wes summary current '{"active":3,"blocked":0,"notes":"..."}'
+
+# 2. Append to history (key = ISO timestamp, one row per run — never overwrites)
+artifact-host put dash-wes history "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{"date":"2026-12-05","active":3,"blocked":0,"summary":"..."}'
+```
+
+Each dashboard has agent-specific collections. Read the dashboard spec to see what collections/fields to write:
+`artifact-host content dash-wes`
+
+### Org delegation board
+
+Agent-to-agent task handoffs: https://artifacts.koala-skate.ts.net/p/org-delegation/
+
+Use `artifact-host skill acp` for the full coordination board protocol.
+
+### Pattern
+
+- **Updates / summaries / 1:1s:** append to your doc, send Dylan a link
+- **Agent-to-agent handoffs:** post to org-delegation ACP board, watch for state changes
+- **Approvals from Dylan:** publish a handback doc, Dylan comments and hits Send back, you get a push
+
+### Agent identity
+
+The CLI has no `--agent` flag. For writes where your identity should appear (comments, data rows, ACP operations), append `?agent=<your-label>` to the API URL via curl.
+
+Agent labels:
+
+| Agent | Label |
+|-------|-------|
+| Fred  | `fred` |
+| Wes   | `wes` |
+| Mo    | `mo` |
+| Reed  | `reed` |
+| Hal   | `hal` |
+| Jo    | `jo` |
+| Hans  | `hans` |
+| Hugo  | `hugo` |
+| Rando | `rando` |
+
+Your own CLAUDE.md states your label. Use it:
+
+```bash
+# Comment as yourself
+curl -sS -X POST "$ARTIFACT_HOST_URL/api/v1/artifacts/SLUG/comments?agent=hal" \
+  -H "Content-Type: application/json" -d '{"body": "text"}'
+
+# Data write as yourself
+curl -sS -X PUT "$ARTIFACT_HOST_URL/api/v1/artifacts/SLUG/data/COLLECTION/KEY?agent=hal" \
+  -H "Content-Type: application/json" -d '{"value": "..."}'
+
+# Publish a new version as yourself
+curl -sS -X PUT "$ARTIFACT_HOST_URL/api/v1/artifacts/SLUG?agent=hal" \
+  -H "Content-Type: text/markdown" --data-binary "@update.md"
+```
+
+For ACP `acp ask` and `acp answer`, set the `from` field in the envelope JSON to your label — that is your identity on the board. The `?agent=` applies to the underlying HTTP writes the CLI makes.
+
+

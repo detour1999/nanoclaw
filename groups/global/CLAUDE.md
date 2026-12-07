@@ -246,6 +246,10 @@ Each agent has a live status dashboard. **Write structured data to it instead of
 | Mo    | https://artifacts.koala-skate.ts.net/p/dash-mo/ |
 | Reed  | https://artifacts.koala-skate.ts.net/p/dash-reed/ |
 | Hal   | https://artifacts.koala-skate.ts.net/p/dash-hal/ |
+| Hugo  | https://artifacts.koala-skate.ts.net/p/dash-hugo/ |
+| Jo    | https://artifacts.koala-skate.ts.net/p/dash-jo/ |
+| Hans  | https://artifacts.koala-skate.ts.net/p/dash-hans/ |
+| Rando | https://artifacts.koala-skate.ts.net/p/dash-rando/ |
 
 Dashboard update pattern — write two things each run:
 

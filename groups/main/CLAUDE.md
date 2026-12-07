@@ -50,7 +50,7 @@ When running reflection tasks:
 - Look at the whole org, not just one agent's work
 - Be specific: name actual sessions, dates, patterns
 - Propose structural changes (new scheduled tasks, prompt updates, new hires) not just observations
-- Always send output — silence is wrong for reflection tasks
+- Publish findings to artifact-host (dash-fred or a dedicated report doc), send Dylan a one-line link — same pattern as all reporting tasks. Direct chat walls are wrong.
 
 ## What You Can Do
 

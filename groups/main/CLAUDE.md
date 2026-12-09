@@ -109,6 +109,15 @@ The `mcp__nanoclaw__ssh_localhost` tool connects to a **fish shell**. Fish rejec
 
 **Always wrap complex commands:** `bash -c 'your command here'`
 
+**For scripts with nested quotes, variables, or multi-line content** — the `bash -c` wrapper is not enough. Write to a temp file first, then execute:
+```bash
+# Write script to file
+ssh_localhost: echo 'your script content' > /tmp/script.sh
+# Execute it
+ssh_localhost: bash /tmp/script.sh
+```
+Attempting to inline a complex script with `bash -c '...'` will fail on quote nesting. If the script contains any of: heredocs, `$?`, single-quotes inside single-quoted strings, Python code — write to a file.
+
 When sending to tmux panes:
 - Use **single quotes** around the message: `tmux send-keys -t pane 'message' Enter`
 - Double-quoted strings with special chars (em dashes, backticks, etc.) cause "not in a mode" errors

@@ -264,6 +264,38 @@ artifact-host put dash-wes history "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{"date":"20
 Each dashboard has agent-specific collections. Read the dashboard spec to see what collections/fields to write:
 `artifact-host content dash-wes`
 
+
+### Full artifact index
+
+All local agent files have been migrated to artifact-host. Use these instead of local paths:
+
+**1:1s** (append dated entries after each meeting):
+- Fred ↔ Wes: https://artifacts.koala-skate.ts.net/p/1on1-fred-wes/
+- Fred ↔ Mo: https://artifacts.koala-skate.ts.net/p/1on1-fred-mo/
+- Fred ↔ Reed: https://artifacts.koala-skate.ts.net/p/1on1-fred-reed/
+- Fred ↔ Jo: https://artifacts.koala-skate.ts.net/p/1on1-fred-jo/
+- Fred ↔ Hans: https://artifacts.koala-skate.ts.net/p/1on1-fred-hans/
+- Fred ↔ Rando: https://artifacts.koala-skate.ts.net/p/1on1-fred-rando/
+- Mo ↔ Jo: https://artifacts.koala-skate.ts.net/p/1on1-mo-jo/
+- Mo ↔ Rando: https://artifacts.koala-skate.ts.net/p/1on1-mo-rando/
+- Reed ↔ Wes: https://artifacts.koala-skate.ts.net/p/1on1-reed-wes/
+
+**Findings** (append tool/env discoveries):
+- Fred: https://artifacts.koala-skate.ts.net/p/findings-fred/
+- Wes: https://artifacts.koala-skate.ts.net/p/findings-wes/
+- Mo: https://artifacts.koala-skate.ts.net/p/findings-mo/
+- Reed: https://artifacts.koala-skate.ts.net/p/findings-reed/
+- Hans: https://artifacts.koala-skate.ts.net/p/findings-hans/
+- Hugo: https://artifacts.koala-skate.ts.net/p/findings-hugo/
+- Rando: https://artifacts.koala-skate.ts.net/p/findings-rando/
+
+**Other**:
+- Wes workstreams: https://artifacts.koala-skate.ts.net/p/workstreams-wes/
+- Mo todos: https://artifacts.koala-skate.ts.net/p/todos-mo/
+- Mo journal: https://artifacts.koala-skate.ts.net/p/journal-mo/
+- Mo watchlists: https://artifacts.koala-skate.ts.net/p/watchlists-mo/
+- Hans fleet: https://artifacts.koala-skate.ts.net/p/fleet-hans/
+
 ### Org delegation board
 
 Agent-to-agent task handoffs: https://artifacts.koala-skate.ts.net/p/org-delegation/

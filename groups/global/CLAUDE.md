@@ -291,6 +291,7 @@ All local agent files have been migrated to artifact-host. Use these instead of 
 
 **Other**:
 - Wes workstreams: https://artifacts.koala-skate.ts.net/p/workstreams-wes/
+- Wes standups: https://artifacts.koala-skate.ts.net/p/standup-wes/
 - Mo todos: https://artifacts.koala-skate.ts.net/p/todos-mo/
 - Mo journal: https://artifacts.koala-skate.ts.net/p/journal-mo/
 - Mo watchlists: https://artifacts.koala-skate.ts.net/p/watchlists-mo/

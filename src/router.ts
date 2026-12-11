@@ -30,6 +30,8 @@ export function formatMessages(
 
 export function stripInternalTags(text: string): string {
   return text
+    .replace(/<thinking>[\s\S]*?<\/thinking>/g, '')
+    .replace(/<\/?thinking>/g, '')
     .replace(/<internal>[\s\S]*?<\/internal>/g, '')
     .replace(/<\/?internal>/g, '')
     .trim();
@@ -51,6 +53,11 @@ const NOISE_PATTERNS = [
   'nothing new',
   'already synced',
   'no changes detected',
+  'all seqs match',
+  'nothing changed',
+  'nothing to do',
+  'no changes',
+  'seqs match',
 ];
 
 /**

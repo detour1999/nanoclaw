@@ -84,6 +84,8 @@ Wrap internal reasoning in `<internal>` tags — it's logged but not sent:
 Here are the key findings...
 ```
 
+**Important:** Keep internal blocks cleanly separated. The `<internal>` opening tag must come at the start of the block, and `</internal>` must be the last thing on its line before any visible output. Never let reasoning text bleed out before the closing tag — anything outside the tags is sent to Dylan.
+
 ### Sub-agents and teammates
 
 When working as a sub-agent or teammate, only use `send_message` if instructed to by the main agent.

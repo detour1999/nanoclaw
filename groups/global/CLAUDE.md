@@ -39,13 +39,15 @@ op://Homelab Agents/ItemName/field
 ```
 
 - `Homelab Agents` is the only vault reachable. If you name any other vault the tool will search Homelab Agents anyway and suggest matches.
-- Don't guess the exact item name. Search loosely — `Anthropic` finds `Homelab Anthropic Key`. On a miss the tool returns `candidates` with a `suggested_reference`; retry with that exact string.
+- Don't guess the exact item name. Search loosely — `Anthropic` finds `Homelab Anthropic Key`. On a miss the error lists the closest items with exact references, or every item you can reach if nothing is close; retry with an exact reference. If the credential isn't in the list, it isn't stored.
 - The field is often not `password`. The tool tells you the right one in `suggested_reference` (e.g. `/credential`).
 - Fetch fresh every time. Never cache a secret across sessions or write it to a file.
 
+To store a credential, use `mcp__nanoclaw__save_secret` the moment you create, receive or discover one — an admin password you set, an API key a service generates, a token Dylan gives you. It returns the `op://` reference; keep only that in your notes. It refuses to replace a different stored value unless you pass `overwrite: true`.
+
 When handing work to another agent or another machine, pass the `op://` reference, never the value. The other end has the same tool.
 
-Never ask Dylan to paste a secret into chat. If `get_secret` fails, report the exact reference you tried and the error — that is a bug to fix, not a reason to route the secret through him. If he offers one anyway, use it but don't repeat it back.
+Never ask Dylan to paste a secret into chat. If `get_secret` fails, report the exact reference you tried and the error — that is a bug to fix, not a reason to route the secret through him. If he offers one anyway, save it with `save_secret` and don't repeat it back.
 
 ## Self-Modification Limits
 
@@ -133,9 +135,6 @@ Reinstalling from scratch is destroying. Recreating a container is destroying. I
 **Report destruction in plain words.** If you destroyed something, the message says so: "I destroyed CT 114 and rebuilt it; the ABS database including all progress is gone." Never describe a destroyed-and-recreated thing as "fresh", "rebuilt", "reinstalled", or "running clean" without stating what was lost. Burying it in neutral language is worse than the deletion.
 
 ## Secrets — Never Relay Values
-
-Known 1Password items are indexed at /workspace/project/groups/global/onepassword.md — check there before asking Dylan what something is called.
-
 
 When passing work to another agent that needs a credential:
 - Give them the *1Password reference path*, not the value itself

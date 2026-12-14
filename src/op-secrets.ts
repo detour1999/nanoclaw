@@ -152,3 +152,53 @@ export function buildSecretHint(
   }
   return `No items matching "${itemTerm}" in the vault(s) this service account can reach: ${where}.`;
 }
+
+export interface VaultItemSummary {
+  vault: string;
+  title: string;
+  category: string;
+}
+
+/**
+ * Compose the error text an agent sees after a failed lookup.
+ *
+ * The agent-side tool only shows `error`, so the candidates and hint have to
+ * live in that string or the agent never sees them. When nothing matched, list
+ * every reachable item: guessed names miss items called something unexpected
+ * ("Lube" for LubeLogger), and the vault is small enough to show whole.
+ */
+export function formatSecretMiss({
+  opError,
+  hint,
+  candidates,
+  allItems,
+}: {
+  opError: string;
+  hint: string;
+  candidates: SecretCandidate[];
+  allItems: VaultItemSummary[];
+}): string {
+  const lines = [opError, '', hint];
+  if (candidates.length > 0) {
+    lines.push('', 'Candidates:');
+    for (const c of candidates) {
+      const who = c.username ? ` (username: ${c.username})` : '';
+      lines.push(`- ${c.suggested_reference}${who}`);
+    }
+    return lines.join('\n');
+  }
+  if (allItems.length > 0) {
+    lines.push(
+      '',
+      'Every item you can reach. Retry with op://<vault>/<title>/<field>: the field is usually `password` for LOGIN and `credential` for API_CREDENTIAL, and a miss on the right title returns its exact reference:',
+    );
+    for (const i of allItems) {
+      lines.push(`- ${i.vault}: ${i.title} (${i.category})`);
+    }
+  }
+  lines.push(
+    '',
+    'If the credential is not here, it is not stored yet. Once you have it, store it with save_secret and keep only the op:// reference.',
+  );
+  return lines.join('\n');
+}

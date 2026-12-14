@@ -15,13 +15,16 @@ import { executeSSHLocalhost, shellQuote } from './ssh-helper.js';
 import { BOOKDROP_TIMEOUT_MS, describeBookDropFailure } from './bookdrop.js';
 import {
   buildSecretHint,
+  formatSecretMiss,
   parseOpReference,
   pickSearchVaults,
   pickSecretField,
   rankCandidateTitles,
   OpField,
   SecretCandidate,
+  VaultItemSummary,
 } from './op-secrets.js';
+import { ExistingItem, planSecretSave } from './op-save.js';
 import { AvailableGroup } from './container-runner.js';
 import { createTask, deleteTask, getTaskById, updateTask } from './db.js';
 import { isValidGroupFolder, resolveGroupIpcPath } from './group-folder.js';
@@ -293,6 +296,12 @@ export async function processTaskIpc(
     encoding?: string;
     // For get_secret
     reference?: string;
+    // For save_secret (also uses title)
+    vault?: string;
+    field?: string;
+    value?: string;
+    username?: string;
+    overwrite?: boolean;
     // For get_messages
     limit?: number;
     // For check_kindle_library
@@ -1034,6 +1043,39 @@ export async function processTaskIpc(
           });
         };
 
+        // Helper: every item title and category in a vault (no values)
+        const listVaultItems = (vault: string): Promise<VaultItemSummary[]> => {
+          return new Promise((resolve) => {
+            execFile(
+              '/opt/homebrew/bin/op',
+              ['item', 'list', '--vault', vault, '--format', 'json'],
+              { env: opEnv, timeout: 15000 },
+              (e, out) => {
+                if (e || !out) return resolve([]);
+                try {
+                  const items: Array<{ title: string; category: string }> =
+                    JSON.parse(out);
+                  resolve(
+                    items
+                      .map((i) => ({
+                        vault,
+                        title: i.title.trim(),
+                        category: i.category,
+                      }))
+                      .sort((a, b) =>
+                        a.title
+                          .toLowerCase()
+                          .localeCompare(b.title.toLowerCase()),
+                      ),
+                  );
+                } catch {
+                  resolve([]);
+                }
+              },
+            );
+          });
+        };
+
         // Helper: fuzzy-search vault for candidates matching a term
         const findCandidates = (
           vault: string,
@@ -1105,12 +1147,21 @@ export async function processTaskIpc(
                   searchVaults.map((v) => findCandidates(v, itemTerm)),
                 )
               ).flat() as SecretCandidate[];
+              const allItems =
+                candidates.length > 0
+                  ? []
+                  : (
+                      await Promise.all(searchVaults.map(listVaultItems))
+                    ).flat();
               fs.writeFileSync(
                 responseFile,
                 JSON.stringify({
-                  error: stderr?.trim() || err?.message || 'empty result',
-                  candidates: candidates.length > 0 ? candidates : undefined,
-                  hint: buildSecretHint(itemTerm, searchVaults, candidates),
+                  error: formatSecretMiss({
+                    opError: stderr?.trim() || err?.message || 'empty result',
+                    hint: buildSecretHint(itemTerm, searchVaults, candidates),
+                    candidates,
+                    allItems,
+                  }),
                 }),
               );
             } else {
@@ -1124,6 +1175,138 @@ export async function processTaskIpc(
       } catch (error: unknown) {
         const errMsg = error instanceof Error ? error.message : String(error);
         fs.writeFileSync(responseFile, JSON.stringify({ error: errMsg }));
+      }
+      break;
+    }
+    case 'save_secret': {
+      if (!data.requestId || !data.title || !data.value) {
+        logger.warn(
+          { sourceGroup, title: data.title },
+          'Invalid save_secret request - missing fields',
+        );
+        break;
+      }
+      const saveResponseDir = path.join(
+        resolveGroupIpcPath(sourceGroup),
+        'responses',
+      );
+      fs.mkdirSync(saveResponseDir, { recursive: true });
+      const saveResponseFile = path.join(
+        saveResponseDir,
+        `${data.requestId}.json`,
+      );
+      const respond = (body: { output?: string; error?: string }) =>
+        fs.writeFileSync(saveResponseFile, JSON.stringify(body));
+
+      try {
+        const { readEnvFile } = await import('./env.js');
+        const opToken = readEnvFile(['OP_SERVICE_ACCOUNT_TOKEN'])[
+          'OP_SERVICE_ACCOUNT_TOKEN'
+        ];
+        if (!opToken) {
+          respond({ error: 'OP_SERVICE_ACCOUNT_TOKEN not configured' });
+          break;
+        }
+        const { execFile } = await import('child_process');
+        const opEnv = { ...process.env, OP_SERVICE_ACCOUNT_TOKEN: opToken };
+        // Arguments can carry the secret value, so errors report stderr only.
+        const runOp = (args: string[]): Promise<string> =>
+          new Promise((resolve, reject) => {
+            execFile(
+              '/opt/homebrew/bin/op',
+              args,
+              { env: opEnv, timeout: 15000 },
+              (e, out, errOut) => {
+                if (e) reject(new Error(errOut?.trim() || 'op failed'));
+                else resolve(out);
+              },
+            );
+          });
+
+        const vaults: string[] = JSON.parse(
+          await runOp(['vault', 'list', '--format', 'json']),
+        ).map((v: { name: string }) => v.name);
+        const vault = data.vault
+          ? vaults.find((v) => v.toLowerCase() === data.vault!.toLowerCase())
+          : vaults.length === 1
+            ? vaults[0]
+            : undefined;
+        if (!vault) {
+          respond({
+            error: `Name a vault you can write to: ${vaults.join(', ') || '(none)'}.`,
+          });
+          break;
+        }
+
+        const title = String(data.title).trim();
+        const items: Array<{ id: string; title: string }> = JSON.parse(
+          await runOp(['item', 'list', '--vault', vault, '--format', 'json']),
+        );
+        const matches = items.filter(
+          (i) => i.title.trim().toLowerCase() === title.toLowerCase(),
+        );
+        if (matches.length > 1) {
+          respond({
+            error: `${matches.length} items in "${vault}" are titled "${title}". Pick a distinct title, or ask Dylan which one to keep.`,
+          });
+          break;
+        }
+        let existing: ExistingItem | null = null;
+        if (matches.length === 1) {
+          const item = JSON.parse(
+            await runOp([
+              'item',
+              'get',
+              matches[0].id,
+              '--vault',
+              vault,
+              '--format',
+              'json',
+            ]),
+          );
+          existing = {
+            id: item.id,
+            category: item.category,
+            fields: item.fields ?? [],
+          };
+        }
+
+        const plan = planSecretSave(existing, {
+          vault,
+          title: existing ? matches[0].title.trim() : title,
+          value: String(data.value),
+          field: data.field ? String(data.field) : undefined,
+          username: data.username ? String(data.username) : undefined,
+          overwrite: data.overwrite === true,
+        });
+        const itemTitle = existing ? matches[0].title.trim() : title;
+        const reference = `op://${vault}/${itemTitle}/${plan.field}`;
+        logger.info(
+          {
+            sourceGroup,
+            vault,
+            title: itemTitle,
+            field: plan.field,
+            action: plan.action,
+          },
+          'Saving secret to 1Password',
+        );
+
+        if (plan.action === 'refuse') {
+          respond({ error: plan.reason });
+          break;
+        }
+        if (plan.action !== 'unchanged') await runOp(plan.args);
+        respond({
+          output:
+            plan.action === 'unchanged'
+              ? `Already stored. Reference: ${reference}`
+              : `Saved. Reference: ${reference}`,
+        });
+      } catch (error: unknown) {
+        respond({
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
       break;
     }

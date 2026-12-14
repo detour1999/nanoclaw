@@ -8,6 +8,7 @@ import {
   buildSecretHint,
   pickSecretField,
   rankCandidateTitles,
+  formatSecretMiss,
 } from './op-secrets.js';
 
 describe('parseOpReference', () => {
@@ -203,5 +204,69 @@ describe('rankCandidateTitles', () => {
   it('handles an empty query and an empty vault', () => {
     expect(rankCandidateTitles(VAULT, '')).toEqual([]);
     expect(rankCandidateTitles([], 'Anthropic')).toEqual([]);
+  });
+});
+
+describe('formatSecretMiss', () => {
+  const opError =
+    "[ERROR] could not read secret 'op://Homelab Agents/cars/password'";
+
+  it('lists candidates with their exact references so the agent can retry', () => {
+    const text = formatSecretMiss({
+      opError,
+      hint: 'No exact match for "cars".',
+      candidates: [
+        {
+          title: 'Lube',
+          username: 'dylan',
+          updated_at: '2026-12-01T00:00:00Z',
+          suggested_reference: 'op://Homelab Agents/Lube/password',
+        },
+      ],
+      allItems: [],
+    });
+    expect(text).toContain(opError);
+    expect(text).toContain('No exact match for "cars".');
+    expect(text).toContain('op://Homelab Agents/Lube/password');
+    expect(text).toContain('dylan');
+  });
+
+  it('lists every item in the vault when nothing matched', () => {
+    const text = formatSecretMiss({
+      opError,
+      hint: 'No items matching "Dropbox".',
+      candidates: [],
+      allItems: [
+        { vault: 'Homelab Agents', title: 'Lube', category: 'LOGIN' },
+        {
+          vault: 'Homelab Agents',
+          title: 'NextDNS',
+          category: 'API_CREDENTIAL',
+        },
+      ],
+    });
+    expect(text).toContain('Every item you can reach');
+    expect(text).toContain('Lube (LOGIN)');
+    expect(text).toContain('NextDNS (API_CREDENTIAL)');
+    expect(text).toContain('save_secret');
+  });
+
+  it('omits the item list when candidates were found', () => {
+    const text = formatSecretMiss({
+      opError,
+      hint: 'hint',
+      candidates: [
+        {
+          title: 'Lube',
+          username: null,
+          updated_at: null,
+          suggested_reference: 'op://Homelab Agents/Lube/password',
+        },
+      ],
+      allItems: [
+        { vault: 'Homelab Agents', title: 'Other', category: 'LOGIN' },
+      ],
+    });
+    expect(text).not.toContain('Other (LOGIN)');
   });
 });

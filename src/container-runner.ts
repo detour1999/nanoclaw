@@ -35,6 +35,9 @@ import { RegisteredGroup } from './types.js';
 const OUTPUT_START_MARKER = '---NANOCLAW_OUTPUT_START---';
 const OUTPUT_END_MARKER = '---NANOCLAW_OUTPUT_END---';
 
+// How much trailing stderr a timeout log keeps.
+const STDERR_TAIL_CHARS = 20_000;
+
 export interface ContainerInput {
   prompt: string;
   sessionId?: string;
@@ -392,6 +395,9 @@ export async function runContainerAgent(
     let stderr = '';
     let stdoutTruncated = false;
     let stderrTruncated = false;
+    // The last few KB of stderr, kept even after `stderr` hits its size cap,
+    // so a timed-out container's log shows what the agent was doing at the end.
+    let stderrTail = '';
 
     container.stdin.write(JSON.stringify(resolvedInput));
     container.stdin.end();
@@ -459,6 +465,7 @@ export async function runContainerAgent(
       for (const line of lines) {
         if (line) logger.debug({ container: group.folder }, line);
       }
+      stderrTail = (stderrTail + chunk).slice(-STDERR_TAIL_CHARS);
       // Don't reset timeout on stderr — SDK writes debug logs continuously.
       // Timeout only resets on actual output (OUTPUT_MARKER in stdout).
       if (stderrTruncated) return;
@@ -524,6 +531,9 @@ export async function runContainerAgent(
             `Duration: ${duration}ms`,
             `Exit Code: ${code}`,
             `Had Streaming Output: ${hadStreamingOutput}`,
+            ``,
+            `=== Stderr (last ${STDERR_TAIL_CHARS} chars) ===`,
+            stderrTail,
           ].join('\n'),
         );
 

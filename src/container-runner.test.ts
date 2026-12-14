@@ -157,6 +157,30 @@ describe('container-runner timeout behavior', () => {
     );
   });
 
+  it('timeout log keeps the tail of stderr so a hang can be diagnosed', async () => {
+    const fs = await import('fs');
+    const writeFileSync = vi.mocked(fs.default.writeFileSync);
+    writeFileSync.mockClear();
+
+    const resultPromise = runContainerAgent(testGroup, testInput, () => {});
+    fakeProc.stderr.push('[agent-runner] early line\n');
+    fakeProc.stderr.push('x'.repeat(30_000) + '\n');
+    fakeProc.stderr.push('[agent-runner] Close sentinel detected\n');
+    await vi.advanceTimersByTimeAsync(10);
+
+    await vi.advanceTimersByTimeAsync(1830000);
+    fakeProc.emit('close', 137);
+    await vi.advanceTimersByTimeAsync(10);
+    await resultPromise;
+
+    const timeoutLog = writeFileSync.mock.calls
+      .map((call) => String(call[1]))
+      .find((text) => text.includes('(TIMEOUT)'));
+    expect(timeoutLog).toContain('[agent-runner] Close sentinel detected');
+    expect(timeoutLog).not.toContain('early line');
+    expect(timeoutLog!.length).toBeLessThan(25_000);
+  });
+
   it('timeout with no output resolves as error', async () => {
     const onOutput = vi.fn(async () => {});
     const resultPromise = runContainerAgent(

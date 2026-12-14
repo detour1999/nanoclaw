@@ -17,6 +17,9 @@ const BASE_RETRY_MS = 5000;
 interface GroupState {
   active: boolean;
   idleWaiting: boolean;
+  // Set once _close is written: the container stops reading input, so new
+  // messages must wait for a fresh container instead of being piped in.
+  closing: boolean;
   isTaskContainer: boolean;
   runningTaskId: string | null;
   pendingMessages: boolean;
@@ -41,6 +44,7 @@ export class GroupQueue {
       state = {
         active: false,
         idleWaiting: false,
+        closing: false,
         isTaskContainer: false,
         runningTaskId: null,
         pendingMessages: false,
@@ -159,7 +163,12 @@ export class GroupQueue {
    */
   sendMessage(groupJid: string, text: string): boolean {
     const state = this.getGroup(groupJid);
-    if (!state.active || !state.groupFolder || state.isTaskContainer)
+    if (
+      !state.active ||
+      !state.groupFolder ||
+      state.isTaskContainer ||
+      state.closing
+    )
       return false;
     state.idleWaiting = false; // Agent is about to receive work, no longer idle
 
@@ -188,6 +197,7 @@ export class GroupQueue {
     try {
       fs.mkdirSync(inputDir, { recursive: true });
       fs.writeFileSync(path.join(inputDir, '_close'), '');
+      state.closing = true;
     } catch {
       // ignore
     }
@@ -200,6 +210,7 @@ export class GroupQueue {
     const state = this.getGroup(groupJid);
     state.active = true;
     state.idleWaiting = false;
+    state.closing = false;
     state.isTaskContainer = false;
     state.pendingMessages = false;
     this.activeCount++;
@@ -235,6 +246,7 @@ export class GroupQueue {
     const state = this.getGroup(groupJid);
     state.active = true;
     state.idleWaiting = false;
+    state.closing = false;
     state.isTaskContainer = true;
     state.runningTaskId = task.id;
     this.activeCount++;

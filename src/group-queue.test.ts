@@ -433,6 +433,60 @@ describe('GroupQueue', () => {
     await vi.advanceTimersByTimeAsync(10);
   });
 
+  it('sendMessage returns false once the container has been told to close', async () => {
+    let resolveProcess: () => void;
+    const processMessages = vi.fn(async () => {
+      await new Promise<void>((resolve) => {
+        resolveProcess = resolve;
+      });
+      return true;
+    });
+    queue.setProcessMessagesFn(processMessages);
+
+    queue.enqueueMessageCheck('group1@g.us');
+    await vi.advanceTimersByTimeAsync(10);
+    queue.registerProcess(
+      'group1@g.us',
+      {} as any,
+      'container-1',
+      'test-group',
+    );
+
+    // A closing container stops reading input, so a piped message would be
+    // marked delivered and never seen. It must queue for a fresh container.
+    queue.closeStdin('group1@g.us');
+    expect(queue.sendMessage('group1@g.us', 'hello')).toBe(false);
+
+    resolveProcess!();
+    await vi.advanceTimersByTimeAsync(10);
+  });
+
+  it('a fresh container accepts messages after the previous one closed', async () => {
+    const resolvers: Array<() => void> = [];
+    const processMessages = vi.fn(async () => {
+      await new Promise<void>((resolve) => resolvers.push(resolve));
+      return true;
+    });
+    queue.setProcessMessagesFn(processMessages);
+
+    queue.enqueueMessageCheck('group1@g.us');
+    await vi.advanceTimersByTimeAsync(10);
+    queue.registerProcess('group1@g.us', {} as any, 'c1', 'test-group');
+    queue.closeStdin('group1@g.us');
+    expect(queue.sendMessage('group1@g.us', 'hello')).toBe(false);
+    queue.enqueueMessageCheck('group1@g.us');
+
+    // First container exits; the queued message starts a second one.
+    resolvers[0]();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(processMessages).toHaveBeenCalledTimes(2);
+    queue.registerProcess('group1@g.us', {} as any, 'c2', 'test-group');
+    expect(queue.sendMessage('group1@g.us', 'again')).toBe(true);
+
+    resolvers[1]();
+    await vi.advanceTimersByTimeAsync(10);
+  });
+
   it('preempts when idle arrives with pending tasks', async () => {
     const fs = await import('fs');
     let resolveProcess: () => void;

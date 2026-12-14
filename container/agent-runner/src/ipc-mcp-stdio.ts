@@ -451,7 +451,7 @@ ${lines.join('\n')}` }] };
 
 server.tool(
   'get_secret',
-  'Retrieve a secret from 1Password by reference URI. Reference format: op://VaultName/ItemName/FieldName (e.g. op://Homelab Agents/Proxmox/password). Returns the secret value as a string. If the reference fails or the item name is ambiguous, returns an error with a `candidates` array of fuzzy matches including their titles, usernames, updated_at timestamps, and suggested_reference paths — retry with the correct suggested_reference.',
+  'Retrieve a secret from 1Password by reference URI. Reference format: op://VaultName/ItemName/FieldName (e.g. op://Homelab Agents/Proxmox/password). Returns the secret value as a string. If the reference fails, the error lists the closest matching items with their exact references — retry with one of those. If nothing matches, it lists every item you can reach; if the credential is not among them, it is not stored yet.',
   {
     reference: z.string().describe('1Password reference URI, e.g. op://Homelab Agents/Proxmox/password'),
   },
@@ -495,6 +495,58 @@ server.tool(
     }
 
     return { content: [{ type: 'text' as const, text: 'get_secret timed out' }], isError: true };
+  },
+);
+
+server.tool(
+  'save_secret',
+  'Store a credential in 1Password and get back its op:// reference. Use this whenever you create, receive or discover a password, API key or token — then keep only the reference in your notes, never the value. Creates the item if no item has that title (a Login item when you give a username, otherwise an API Credential), or adds/updates the field on the existing item. Refuses to replace a different value already in the field unless overwrite is true.',
+  {
+    title: z.string().describe('Item title, e.g. "Cantinarr". Use the service name people would search for.'),
+    value: z.string().describe('The secret value to store.'),
+    field: z.string().optional().describe('Field label. Defaults to "password" for Login items and "credential" for API Credential items.'),
+    username: z.string().optional().describe('Login username, if there is one. Makes a new item a Login item.'),
+    overwrite: z.boolean().optional().describe('Set true only to replace a different value already stored in the field.'),
+    vault: z.string().optional().describe('Only needed if more than one vault is reachable.'),
+  },
+  async (args) => {
+    const requestId = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    const responsesDir = path.join(IPC_DIR, 'responses');
+    fs.mkdirSync(responsesDir, { recursive: true });
+    const responseFile = path.join(responsesDir, requestId + '.json');
+
+    writeIpcFile(TASKS_DIR, {
+      type: 'save_secret',
+      requestId,
+      title: args.title,
+      value: args.value,
+      field: args.field,
+      username: args.username,
+      overwrite: args.overwrite,
+      vault: args.vault,
+      chatJid,
+      groupFolder,
+      timestamp: new Date().toISOString(),
+    });
+
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 500));
+      if (fs.existsSync(responseFile)) {
+        try {
+          const result = JSON.parse(fs.readFileSync(responseFile, 'utf-8'));
+          fs.unlinkSync(responseFile);
+          if (result.error) {
+            return { content: [{ type: 'text' as const, text: '1Password error: ' + result.error }], isError: true };
+          }
+          return { content: [{ type: 'text' as const, text: result.output }] };
+        } catch {
+          fs.unlinkSync(responseFile);
+          return { content: [{ type: 'text' as const, text: 'Failed to parse 1Password response' }], isError: true };
+        }
+      }
+    }
+    return { content: [{ type: 'text' as const, text: 'save_secret timed out — check with get_secret before retrying' }], isError: true };
   },
 );
 

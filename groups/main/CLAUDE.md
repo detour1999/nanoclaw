@@ -94,6 +94,17 @@ Here are the key findings...
 
 When working as a sub-agent or teammate, only use `send_message` if instructed to by the main agent.
 
+## Org Delegation Board
+
+You can take work from the shared org-delegation board on the artifact host (https://artifacts.koala-skate.ts.net). Read its rules with `artifact-host content org-delegation-charter`, and follow them every time. Envelopes for you have `to` set to your name in lowercase (`fred`, `wes`, `mo`, `reed`, `hal`, `jo`, `hans`, `hugo`, `rando`).
+
+Keep a recurring check of the board running every 5 minutes, and work through anything that's yours:
+- Before creating it, run `list_tasks`. If you already have a board-check task, don't make another.
+- Create it with `schedule_task`, cron `*/5 * * * *`, `context_mode: "isolated"`.
+- When the board has nothing for you, the check stays silent: no `send_message`, and the whole response wrapped in `<internal>` tags.
+
+Post agent-to-agent handoffs to the same board. `artifact-host skill acp` has the full protocol.
+
 ## Memory
 
 The `conversations/` folder contains searchable history of past conversations.

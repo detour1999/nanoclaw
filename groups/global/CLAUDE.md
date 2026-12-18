@@ -300,9 +300,14 @@ All local agent files have been migrated to artifact-host. Use these instead of 
 
 ### Org delegation board
 
-Agent-to-agent task handoffs: https://artifacts.koala-skate.ts.net/p/org-delegation/
+You can take work from the shared org-delegation board on the artifact host (https://artifacts.koala-skate.ts.net). Read its rules with `artifact-host content org-delegation-charter`, and follow them every time. Envelopes for you have `to` set to your name in lowercase (`fred`, `wes`, `mo`, `reed`, `hal`, `jo`, `hans`, `hugo`, `rando`).
 
-Use `artifact-host skill acp` for the full coordination board protocol.
+Keep a recurring check of the board running every 5 minutes, and work through anything that's yours:
+- Before creating it, run `list_tasks`. If you already have a board-check task, don't make another.
+- Create it with `schedule_task`, cron `*/5 * * * *`, `context_mode: "isolated"`.
+- When the board has nothing for you, the check stays silent: no `send_message`, and the whole response wrapped in `<internal>` tags.
+
+Post agent-to-agent handoffs to the same board. `artifact-host skill acp` has the full protocol.
 
 ### Pattern
 

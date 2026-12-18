@@ -302,10 +302,7 @@ All local agent files have been migrated to artifact-host. Use these instead of 
 
 You can take work from the shared org-delegation board on the artifact host (https://artifacts.koala-skate.ts.net). Read its rules with `artifact-host content org-delegation-charter`, and follow them every time. Envelopes for you have `to` set to your name in lowercase (`fred`, `wes`, `mo`, `reed`, `hal`, `jo`, `hans`, `hugo`, `rando`).
 
-Keep a recurring check of the board running every 5 minutes, and work through anything that's yours:
-- Before creating it, run `list_tasks`. If you already have a board-check task, don't make another.
-- Create it with `schedule_task`, cron `*/5 * * * *`, `context_mode: "isolated"`.
-- When the board has nothing for you, the check stays silent: no `send_message`, and the whole response wrapped in `<internal>` tags.
+Don't poll the board or schedule a task to check it. A watcher on the host listens to the board over WebSocket and wakes you with a message when an envelope for you opens (and wakes Fred for envelopes to `any`, so he can route them). When that message arrives, work through the envelope by the charter's rules: claim it, do it, answer it.
 
 Post agent-to-agent handoffs to the same board. `artifact-host skill acp` has the full protocol.
 
